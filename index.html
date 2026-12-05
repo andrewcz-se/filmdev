@@ -1,0 +1,1754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DARKROOM // B&W Film Development & Dilution Calculator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom CSS Variables for Default Darkroom Slate vs Safelight Red Mode */
+    :root {
+      --bg-app: #0c0d10;
+      --bg-panel: #15171c;
+      --bg-input: #1e2128;
+      --bg-elevated: #262a33;
+      --border-subtle: #2c313c;
+      --border-strong: #3f4656;
+      --text-primary: #f3f4f6;
+      --text-secondary: #9ca3af;
+      --text-muted: #6b7280;
+      --accent-primary: #f59e0b;       /* Warm Amber */
+      --accent-primary-dim: rgba(245, 158, 11, 0.14);
+      --accent-secondary: #ef4444;     /* Darkroom Crimson */
+      --accent-secondary-dim: rgba(239, 68, 68, 0.16);
+      --accent-cyan: #38bdf8;
+      --bar-conc: #f59e0b;
+      --bar-water: #334155;
+      --shadow-glow: 0 0 25px rgba(245, 158, 11, 0.12);
+    }
+
+    body.safelight-mode {
+      --bg-app: #050000;
+      --bg-panel: #0e0000;
+      --bg-input: #170000;
+      --bg-elevated: #220000;
+      --border-subtle: #3b0000;
+      --border-strong: #5e0000;
+      --text-primary: #ff2a2a;
+      --text-secondary: #cc1b1b;
+      --text-muted: #8f1111;
+      --accent-primary: #ff2424;
+      --accent-primary-dim: rgba(255, 36, 36, 0.18);
+      --accent-secondary: #ff0000;
+      --accent-secondary-dim: rgba(255, 0, 0, 0.25);
+      --accent-cyan: #ff3b3b;
+      --bar-conc: #ff1e1e;
+      --bar-water: #330000;
+      --shadow-glow: 0 0 30px rgba(255, 0, 0, 0.22);
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .input-box {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      transition: all 0.2s ease;
+    }
+
+    .input-box:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 2px var(--accent-primary-dim);
+    }
+
+    .pill-btn {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      transition: all 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .pill-btn.active {
+      background-color: var(--accent-primary-dim);
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+      font-weight: 600;
+    }
+
+    .accent-text {
+      color: var(--accent-primary);
+    }
+
+    .crimson-text {
+      color: var(--accent-secondary);
+    }
+
+    .muted-text {
+      color: var(--text-secondary);
+    }
+
+    .dim-text {
+      color: var(--text-muted);
+    }
+
+    /* Agitation pulse animation */
+    @keyframes pulse-agitate {
+      0%, 100% {
+        box-shadow: 0 0 0 0 var(--accent-secondary-dim);
+        border-color: var(--accent-secondary);
+      }
+      50% {
+        box-shadow: 0 0 24px 4px var(--accent-secondary-dim);
+        border-color: var(--accent-primary);
+      }
+    }
+
+    .agitating-alert {
+      animation: pulse-agitate 1.1s infinite ease-in-out;
+      background-color: var(--accent-secondary-dim) !important;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-app);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-500/30">
+
+  <!-- Top Header / Darkroom Status Bar -->
+  <header class="sticky top-0 z-30 border-b backdrop-blur-md" style="background-color: color-mix(in srgb, var(--bg-app) 88%, transparent); border-color: var(--border-subtle);">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Film Sprocket / Safe Lamp SVG Icon -->
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center border" style="background-color: var(--accent-primary-dim); border-color: var(--accent-primary);">
+          <svg class="w-5 h-5 accent-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <circle cx="12" cy="12" r="4"></circle>
+            <line x1="7" y1="3" x2="7" y2="6"></line>
+            <line x1="17" y1="3" x2="17" y2="6"></line>
+            <line x1="7" y1="18" x2="7" y2="21"></line>
+            <line x1="17" y1="18" x2="17" y2="21"></line>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight">DARKROOM LAB</h1>
+            <span class="text-[11px] font-mono uppercase px-2 py-0.5 rounded-full border" style="border-color: var(--border-strong); color: var(--text-secondary);">B&W DEV CALC</span>
+          </div>
+          <p class="text-xs muted-text hidden sm:block">Massive Dev Chart Reference • Exact Chemical Dilution • Agitation Timer</p>
+        </div>
+      </div>
+
+      <!-- Controls: Audio Mute & Safelight Mode Toggle -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="audioToggleBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-medium border flex items-center gap-1.5 transition" style="background-color: var(--bg-panel); border-color: var(--border-strong); color: var(--text-primary);" title="Toggle Timer Beeps">
+          <svg id="audioOnIcon" class="w-4 h-4 accent-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="audioOffIcon" class="w-4 h-4 hidden dim-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <span id="audioLabel">Audio On</span>
+        </button>
+
+        <button id="safelightBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold border flex items-center gap-2 transition cursor-pointer" style="background-color: var(--accent-secondary-dim); border-color: var(--accent-secondary); color: var(--accent-secondary);">
+          <span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: var(--accent-secondary); box-shadow: 0 0 8px var(--accent-secondary);"></span>
+          <span id="safelightLabel">Safelight Mode</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Grid -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- LEFT COLUMN: Recipe & Tank Volume Configuration (5 Cols on Desktop) -->
+    <section class="lg:col-span-5 space-y-5">
+
+      <!-- Card 1: Film & Chemistry Selection -->
+      <div class="panel rounded-2xl p-5 shadow-lg">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-bold uppercase tracking-wider flex items-center gap-2 accent-text">
+            <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs font-mono border" style="border-color: var(--accent-primary);">1</span>
+            Film & Chemistry
+          </h2>
+          <span class="text-xs font-mono dim-text">20°C / 68°F BASE</span>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Film Stock Selector -->
+          <div>
+            <label for="filmSelect" class="block text-xs font-semibold uppercase tracking-wide muted-text mb-1.5">Black & White Film Stock</label>
+            <select id="filmSelect" class="input-box w-full rounded-xl px-3.5 py-2.5 text-sm font-medium cursor-pointer"></select>
+            <p id="filmNotes" class="text-xs muted-text mt-1.5 leading-relaxed hidden"></p>
+          </div>
+
+          <!-- Exposure Index (ISO / Push-Pull) -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs font-semibold uppercase tracking-wide muted-text">Shot At (EI / ISO Rating)</label>
+              <span id="pushPullBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md" style="background-color: var(--bg-elevated); color: var(--accent-primary);">Box Speed</span>
+            </div>
+            <div id="isoButtonGroup" class="grid grid-cols-4 gap-2"></div>
+          </div>
+
+          <!-- Developer & Dilution Selector -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="devSelect" class="text-xs font-semibold uppercase tracking-wide muted-text">Developer & Dilution</label>
+              <span id="devRecTag" class="text-[11px] font-mono accent-text">★ Recommended</span>
+            </div>
+            <select id="devSelect" class="input-box w-full rounded-xl px-3.5 py-2.5 text-sm font-medium cursor-pointer"></select>
+            <p id="devNotes" class="text-xs muted-text mt-1.5 leading-relaxed"></p>
+          </div>
+
+          <!-- Fixer & Dilution Selector -->
+          <div>
+            <label for="fixerSelect" class="block text-xs font-semibold uppercase tracking-wide muted-text mb-1.5">Fixer & Dilution</label>
+            <select id="fixerSelect" class="input-box w-full rounded-xl px-3.5 py-2.5 text-sm font-medium cursor-pointer"></select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Tank / Solution Volume Setup -->
+      <div class="panel rounded-2xl p-5 shadow-lg">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-bold uppercase tracking-wider flex items-center gap-2 accent-text">
+            <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs font-mono border" style="border-color: var(--accent-primary);">2</span>
+            Tank & Solution Volume
+          </h2>
+        </div>
+
+        <!-- Volume Mode Toggle: Total Working Solution vs Direct Water Amount -->
+        <div class="mb-4">
+          <label class="block text-xs font-semibold uppercase tracking-wide muted-text mb-1.5">Input Basis</label>
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-xl border" style="background-color: var(--bg-input); border-color: var(--border-subtle);">
+            <button type="button" id="modeTotalBtn" class="pill-btn active rounded-lg py-2 px-2.5 text-xs font-medium text-center cursor-pointer">
+              Total Tank Volume
+            </button>
+            <button type="button" id="modeWaterBtn" class="pill-btn rounded-lg py-2 px-2.5 text-xs font-medium text-center cursor-pointer">
+              Water Volume Only
+            </button>
+          </div>
+          <p id="volumeModeHint" class="text-[11px] dim-text mt-1.5">
+            Calculates exact concentrate + water to reach your total tank volume.
+          </p>
+        </div>
+
+        <!-- Quick Tank Presets -->
+        <div class="mb-3">
+          <label class="block text-xs font-semibold uppercase tracking-wide muted-text mb-1.5">Common Tank Presets (Paterson / Jobo)</label>
+          <div class="grid grid-cols-4 gap-2" id="presetButtons">
+            <button type="button" data-vol="300" class="preset-btn pill-btn active rounded-xl py-2 px-1 text-center cursor-pointer">
+              <div class="text-xs font-bold font-mono">300ml</div>
+              <div class="text-[10px] opacity-75">1× 35mm</div>
+            </button>
+            <button type="button" data-vol="500" class="preset-btn pill-btn rounded-xl py-2 px-1 text-center cursor-pointer">
+              <div class="text-xs font-bold font-mono">500ml</div>
+              <div class="text-[10px] opacity-75">1× 120</div>
+            </button>
+            <button type="button" data-vol="600" class="preset-btn pill-btn rounded-xl py-2 px-1 text-center cursor-pointer">
+              <div class="text-xs font-bold font-mono">600ml</div>
+              <div class="text-[10px] opacity-75">2× 35mm</div>
+            </button>
+            <button type="button" data-vol="1000" class="preset-btn pill-btn rounded-xl py-2 px-1 text-center cursor-pointer">
+              <div class="text-xs font-bold font-mono">1000ml</div>
+              <div class="text-[10px] opacity-75">2× 120</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Custom Numeric Volume Input -->
+        <div>
+          <label for="volumeInput" id="volumeInputLabel" class="block text-xs font-semibold uppercase tracking-wide muted-text mb-1.5">
+            Target Total Solution Volume (ml)
+          </label>
+          <div class="relative flex items-center">
+            <input type="number" id="volumeInput" min="50" max="10000" step="10" value="300"
+              class="input-box w-full rounded-xl pl-4 pr-14 py-3 text-lg font-mono font-bold" />
+            <span class="absolute right-4 text-xs font-mono font-bold muted-text">ML</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Mixing Results, Recipe Specs & Darkroom Timer (7 Cols on Desktop) -->
+    <section class="lg:col-span-7 space-y-5">
+
+      <!-- Card 3: Exact Chemical Mixing Results -->
+      <div class="panel rounded-2xl p-5 sm:p-6 shadow-xl" style="box-shadow: var(--shadow-glow);">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider flex items-center gap-2 accent-text">
+              <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs font-mono border" style="border-color: var(--accent-primary);">3</span>
+              Exact Chemical Mixing Measurements
+            </h2>
+            <p id="recipeHeadline" class="text-xs muted-text mt-0.5">Ilford HP5 Plus 400 @ EI 400 in Kodak D-76 (1+1)</p>
+          </div>
+          <button id="copyRecipeBtn" type="button" class="pill-btn rounded-xl px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span id="copyBtnText">Copy Recipe</span>
+          </button>
+        </div>
+
+        <!-- Two Big Mixing Cards: Developer & Fixer -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+
+          <!-- DEVELOPER MIXING CARD -->
+          <div class="rounded-2xl p-4 border relative overflow-hidden" style="background-color: var(--bg-input); border-color: var(--border-strong);">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider accent-text">1. Developer Mix</span>
+              <span id="devRatioBadge" class="text-xs font-mono px-2 py-0.5 rounded-md font-semibold" style="background-color: var(--accent-primary-dim); color: var(--accent-primary);">1 + 1</span>
+            </div>
+            <div id="devNameDisplay" class="text-sm font-semibold truncate mb-3">Kodak D-76 (1+1)</div>
+
+            <!-- Big Readout Numbers -->
+            <div class="grid grid-cols-2 gap-2 p-3 rounded-xl mb-3" style="background-color: var(--bg-panel); border: 1px solid var(--border-subtle);">
+              <div>
+                <div class="text-[11px] uppercase tracking-wider muted-text">Concentrate</div>
+                <div class="text-2xl sm:text-3xl font-mono font-extrabold accent-text mt-0.5">
+                  <span id="devConcAmount">150</span><span class="text-sm ml-0.5 font-normal">ml</span>
+                </div>
+              </div>
+              <div class="border-l pl-3" style="border-color: var(--border-subtle);">
+                <div class="text-[11px] uppercase tracking-wider muted-text">Water (20°C)</div>
+                <div class="text-2xl sm:text-3xl font-mono font-extrabold mt-0.5">
+                  <span id="devWaterAmount">150</span><span class="text-sm ml-0.5 font-normal muted-text">ml</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Visual Proportion Bar -->
+            <div class="space-y-1.5">
+              <div class="w-full h-2.5 rounded-full overflow-hidden flex" style="background-color: var(--bar-water);">
+                <div id="devConcBar" class="h-full transition-all duration-300" style="width: 50%; background-color: var(--bar-conc);"></div>
+              </div>
+              <div class="flex justify-between text-[11px] font-mono muted-text">
+                <span id="devPctLabel">50% Dev / 50% Water</span>
+                <span>Total: <strong id="devTotalAmount" class="text-current">300 ml</strong></span>
+              </div>
+            </div>
+            <div id="minConcWarning" class="hidden mt-2.5 text-[11px] px-2.5 py-1.5 rounded-lg border" style="background-color: var(--accent-secondary-dim); border-color: var(--accent-secondary); color: var(--accent-secondary);">
+              ⚠ Low concentrate volume: check manufacturer minimum stock per roll (usually 6–10ml for Rodinal/HC-110).
+            </div>
+          </div>
+
+          <!-- FIXER MIXING CARD -->
+          <div class="rounded-2xl p-4 border relative overflow-hidden" style="background-color: var(--bg-input); border-color: var(--border-strong);">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider crimson-text">3. Rapid Fixer Mix</span>
+              <span id="fixRatioBadge" class="text-xs font-mono px-2 py-0.5 rounded-md font-semibold" style="background-color: var(--accent-secondary-dim); color: var(--accent-secondary);">1 + 4</span>
+            </div>
+            <div id="fixNameDisplay" class="text-sm font-semibold truncate mb-3">Ilford Rapid Fixer (1+4)</div>
+
+            <!-- Big Readout Numbers -->
+            <div class="grid grid-cols-2 gap-2 p-3 rounded-xl mb-3" style="background-color: var(--bg-panel); border: 1px solid var(--border-subtle);">
+              <div>
+                <div class="text-[11px] uppercase tracking-wider muted-text">Fixer Stock</div>
+                <div class="text-2xl sm:text-3xl font-mono font-extrabold crimson-text mt-0.5">
+                  <span id="fixConcAmount">60</span><span class="text-sm ml-0.5 font-normal">ml</span>
+                </div>
+              </div>
+              <div class="border-l pl-3" style="border-color: var(--border-subtle);">
+                <div class="text-[11px] uppercase tracking-wider muted-text">Water</div>
+                <div class="text-2xl sm:text-3xl font-mono font-extrabold mt-0.5">
+                  <span id="fixWaterAmount">240</span><span class="text-sm ml-0.5 font-normal muted-text">ml</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Visual Proportion Bar -->
+            <div class="space-y-1.5">
+              <div class="w-full h-2.5 rounded-full overflow-hidden flex" style="background-color: var(--bar-water);">
+                <div id="fixConcBar" class="h-full transition-all duration-300" style="width: 20%; background-color: var(--accent-secondary);"></div>
+              </div>
+              <div class="flex justify-between text-[11px] font-mono muted-text">
+                <span id="fixPctLabel">20% Fixer / 80% Water</span>
+                <span>Total: <strong id="fixTotalAmount" class="text-current">300 ml</strong></span>
+              </div>
+            </div>
+            <div id="fixCapacityNote" class="mt-2.5 text-[11px] dim-text truncate">
+              Reusable • ~24 rolls of 35mm per liter working solution.
+            </div>
+          </div>
+        </div>
+
+        <!-- Stop Bath Quick Reference Strip -->
+        <div class="rounded-xl px-4 py-3 border flex flex-col sm:flex-row sm:items-center justify-between gap-2" style="background-color: var(--bg-input); border-color: var(--border-subtle);">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs font-mono font-bold px-2 py-0.5 rounded border" style="border-color: var(--border-strong); color: var(--text-secondary);">2. STOP BATH</span>
+            <span class="text-xs font-medium">Ilfostop / Indicator Stop (1+19) or Water Rinse</span>
+          </div>
+          <div class="text-xs font-mono muted-text">
+            Mix: <strong id="stopConcAmount" class="text-current">15 ml</strong> + <strong id="stopWaterAmount" class="text-current">285 ml</strong> water • <strong>30–60 sec</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 4: Process Specs & Built-in Darkroom Timer -->
+      <div class="panel rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="text-sm font-bold uppercase tracking-wider flex items-center gap-2 accent-text">
+            <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs font-mono border" style="border-color: var(--accent-primary);">4</span>
+            Process Specs & Darkroom Timer
+          </h2>
+          <span class="text-xs font-mono px-2.5 py-1 rounded-lg border" style="background-color: var(--bg-input); border-color: var(--border-strong);">
+            Target Temp: <strong class="accent-text">20.0°C / 68°F</strong>
+          </span>
+        </div>
+
+        <!-- Key Process Metrics Row -->
+        <div class="grid grid-cols-3 gap-3 mb-5">
+          <div class="rounded-xl p-3 border text-center" style="background-color: var(--bg-input); border-color: var(--border-subtle);">
+            <div class="text-[11px] uppercase tracking-wider muted-text">Dev Time</div>
+            <div id="specDevTime" class="text-xl sm:text-2xl font-mono font-extrabold accent-text mt-0.5">09:45</div>
+          </div>
+          <div class="rounded-xl p-3 border text-center" style="background-color: var(--bg-input); border-color: var(--border-subtle);">
+            <div class="text-[11px] uppercase tracking-wider muted-text">Fix Time</div>
+            <div id="specFixTime" class="text-xl sm:text-2xl font-mono font-extrabold mt-0.5">03:00–05:00</div>
+          </div>
+          <div class="rounded-xl p-3 border text-center" style="background-color: var(--bg-input); border-color: var(--border-subtle);">
+            <div class="text-[11px] uppercase tracking-wider muted-text">Final Wash</div>
+            <div class="text-xl sm:text-2xl font-mono font-extrabold mt-0.5">10:00</div>
+          </div>
+        </div>
+
+        <!-- Agitation Schedule Note -->
+        <div class="rounded-xl p-3.5 border mb-5 flex items-start gap-3" style="background-color: var(--bg-input); border-color: var(--border-subtle);">
+          <svg class="w-5 h-5 accent-text shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+            <path d="M16 16h5v5"></path>
+          </svg>
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wide mb-0.5">Agitation Schedule</div>
+            <p id="agitationDesc" class="text-xs muted-text leading-relaxed">
+              Invert continuously for the first 30 seconds, then 4 gentle inversions during the first 10 seconds of every subsequent minute. Tap tank to dislodge air bells.
+            </p>
+          </div>
+        </div>
+
+        <!-- Interactive Darkroom Countdown Timer Box -->
+        <div id="timerContainer" class="rounded-2xl p-5 border-2 transition-all" style="background-color: var(--bg-input); border-color: var(--border-strong);">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <!-- Phase Preset Switcher for Timer -->
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-phase="dev" class="timer-phase-btn pill-btn active rounded-lg px-2.5 py-1 text-xs font-mono cursor-pointer">DEV</button>
+              <button type="button" data-phase="stop" class="timer-phase-btn pill-btn rounded-lg px-2.5 py-1 text-xs font-mono cursor-pointer">STOP (1m)</button>
+              <button type="button" data-phase="fix" class="timer-phase-btn pill-btn rounded-lg px-2.5 py-1 text-xs font-mono cursor-pointer">FIX (4m)</button>
+              <button type="button" data-phase="wash" class="timer-phase-btn pill-btn rounded-lg px-2.5 py-1 text-xs font-mono cursor-pointer">WASH (10m)</button>
+            </div>
+
+            <!-- Agitation Status Indicator -->
+            <div id="agitationBadge" class="px-3 py-1 rounded-full text-xs font-mono font-bold uppercase tracking-wider border" style="background-color: var(--bg-panel); border-color: var(--border-strong); color: var(--text-secondary);">
+              READY TO POUR
+            </div>
+          </div>
+
+          <!-- Giant Digital Countdown Readout -->
+          <div class="text-center my-4">
+            <div id="timerDisplay" class="text-6xl sm:text-7xl font-mono font-black tracking-tight tabular-nums accent-text select-none">
+              09:45
+            </div>
+            <div class="flex items-center justify-center gap-4 mt-2 text-xs font-mono muted-text">
+              <span>Elapsed: <strong id="elapsedDisplay" class="text-current">00:00</strong></span>
+              <span>•</span>
+              <span id="nextAgitationText">Initial agitation: first 30s</span>
+            </div>
+          </div>
+
+          <!-- Timer Progress Bar -->
+          <div class="w-full h-2 rounded-full overflow-hidden mb-5" style="background-color: var(--bg-panel);">
+            <div id="timerProgressBar" class="h-full transition-all duration-300" style="width: 0%; background-color: var(--accent-primary);"></div>
+          </div>
+
+          <!-- Timer Control Buttons -->
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button id="timerStartPauseBtn" type="button" class="flex-1 min-w-[140px] py-3 px-5 rounded-xl font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shadow-md" style="background-color: var(--accent-primary); color: #090a0d;">
+              <svg id="playIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              <svg id="pauseIcon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16"></rect>
+                <rect x="14" y="4" width="4" height="16"></rect>
+              </svg>
+              <span id="timerStartPauseLabel">Start Timer</span>
+            </button>
+
+            <button id="timerResetBtn" type="button" class="pill-btn py-3 px-4 rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer">
+              Reset
+            </button>
+
+            <!-- Fine-tune +/- 15s buttons -->
+            <div class="flex items-center gap-1">
+              <button id="sub15Btn" type="button" class="pill-btn py-3 px-3 rounded-xl text-xs font-mono font-bold cursor-pointer" title="Subtract 15 seconds">-15s</button>
+              <button id="add15Btn" type="button" class="pill-btn py-3 px-3 rounded-xl text-xs font-mono font-bold cursor-pointer" title="Add 15 seconds">+15s</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Subtle Footer Disclaimer -->
+  <footer class="max-w-6xl mx-auto px-4 sm:px-6 pb-8 pt-2 text-center text-xs dim-text">
+    Times are standard starting points at 20°C (68°F) for rotary/inversion processing. Always adjust ±15% to match your enlarger/scanner contrast preference.
+  </footer>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. DARKROOM DATABASE: FILMS, DEVELOPERS, FIXERS & RECIPES (20°C / 68°F)
+     * =========================================================================
+     */
+    const DEVELOPERS = {
+      'd76-stock': {
+        name: 'Kodak D-76 (Stock)',
+        shortName: 'D-76 Stock',
+        ratioLabel: 'Stock (1+0)',
+        concParts: 1,
+        waterParts: 0,
+        minConcPerRoll: 150,
+        agitation: 'Continuous first 30s, then 4 gentle inversions every 60s.',
+        notes: 'Classic full-speed developer with fine grain and rich shadow gradation. Reusable with time compensation.'
+      },
+      'd76-1-1': {
+        name: 'Kodak D-76 (1+1)',
+        shortName: 'D-76 1+1',
+        ratioLabel: '1 + 1',
+        concParts: 1,
+        waterParts: 1,
+        minConcPerRoll: 100,
+        agitation: 'Continuous first 30s, then 4 gentle inversions every 60s.',
+        notes: 'One-shot dilution offering slightly higher acutance and apparent sharpness than stock.'
+      },
+      'id11-stock': {
+        name: 'Ilford ID-11 (Stock)',
+        shortName: 'ID-11 Stock',
+        ratioLabel: 'Stock (1+0)',
+        concParts: 1,
+        waterParts: 0,
+        minConcPerRoll: 150,
+        agitation: 'Continuous first 10s (4 inversions), then 4 inversions every 60s.',
+        notes: 'Ilford’s industry-standard fine-grain powder developer. Ideal for full box speed.'
+      },
+      'id11-1-1': {
+        name: 'Ilford ID-11 (1+1)',
+        shortName: 'ID-11 1+1',
+        ratioLabel: '1 + 1',
+        concParts: 1,
+        waterParts: 1,
+        minConcPerRoll: 100,
+        agitation: 'Continuous first 10s (4 inversions), then 4 inversions every 60s.',
+        notes: 'Economical one-shot working solution with crisp edge sharpness.'
+      },
+      'hc110-b': {
+        name: 'Kodak HC-110 Dilution B (1+31)',
+        shortName: 'HC-110 Dil B',
+        ratioLabel: '1 + 31',
+        concParts: 1,
+        waterParts: 31,
+        minConcPerRoll: 6,
+        agitation: 'Continuous first 30s, then 4 gentle inversions every 60s.',
+        notes: 'High-contrast liquid syrup concentrate with legendary shelf life. Ensure at least 6ml syrup per roll.'
+      },
+      'hc110-h': {
+        name: 'Kodak HC-110 Dilution H (1+63)',
+        shortName: 'HC-110 Dil H',
+        ratioLabel: '1 + 63',
+        concParts: 1,
+        waterParts: 63,
+        minConcPerRoll: 6,
+        agitation: 'Continuous first 30s, then 4 gentle inversions every 60s.',
+        notes: 'Unofficial half-strength Dilution B (double the time). Great for controlling highlights & longer times.'
+      },
+      'rodinal-1-25': {
+        name: 'Rodinal / Adonal (1+25)',
+        shortName: 'Rodinal 1+25',
+        ratioLabel: '1 + 25',
+        concParts: 1,
+        waterParts: 25,
+        minConcPerRoll: 10,
+        agitation: 'Continuous first 30s, then 2 gentle inversions every 60s.',
+        notes: 'High-acutance paraminophenol developer. Delivers distinct, crisp classic film grain.'
+      },
+      'rodinal-1-50': {
+        name: 'Rodinal / Adonal (1+50)',
+        shortName: 'Rodinal 1+50',
+        ratioLabel: '1 + 50',
+        concParts: 1,
+        waterParts: 50,
+        minConcPerRoll: 10,
+        agitation: 'Continuous first 30s, then 2 gentle inversions every 60s.',
+        notes: 'Compensating dilution that tames bright highlights while maximizing edge sharpness.'
+      },
+      'ilfosol3-1-9': {
+        name: 'Ilford Ilfosol 3 (1+9)',
+        shortName: 'Ilfosol 3 1+9',
+        ratioLabel: '1 + 9',
+        concParts: 1,
+        waterParts: 9,
+        minConcPerRoll: 15,
+        agitation: 'Continuous first 10s (4 inversions), then 4 inversions every 60s.',
+        notes: 'Liquid one-shot developer optimized for slow-to-medium speed films (ISO 50–125).'
+      },
+      'ilfosol3-1-14': {
+        name: 'Ilford Ilfosol 3 (1+14)',
+        shortName: 'Ilfosol 3 1+14',
+        ratioLabel: '1 + 14',
+        concParts: 1,
+        waterParts: 14,
+        minConcPerRoll: 15,
+        agitation: 'Continuous first 10s (4 inversions), then 4 inversions every 60s.',
+        notes: 'More economical dilution with slightly longer development times for easier control.'
+      },
+      'xtol-stock': {
+        name: 'Kodak XTOL (Stock)',
+        shortName: 'XTOL Stock',
+        ratioLabel: 'Stock (1+0)',
+        concParts: 1,
+        waterParts: 0,
+        minConcPerRoll: 100,
+        agitation: 'Continuous first 30s, then 5 inversions every 60s.',
+        notes: 'Ascorbic acid (Vitamin C) developer: exceptional shadow speed, fine grain, and pushability.'
+      },
+      'xtol-1-1': {
+        name: 'Kodak XTOL (1+1)',
+        shortName: 'XTOL 1+1',
+        ratioLabel: '1 + 1',
+        concParts: 1,
+        waterParts: 1,
+        minConcPerRoll: 100,
+        agitation: 'Continuous first 30s, then 5 inversions every 60s.',
+        notes: 'One-shot XTOL dilution combining ultra-fine grain with high sharpness.'
+      },
+      'microphen-stock': {
+        name: 'Ilford Microphen (Stock)',
+        shortName: 'Microphen Stock',
+        ratioLabel: 'Stock (1+0)',
+        concParts: 1,
+        waterParts: 0,
+        minConcPerRoll: 150,
+        agitation: 'Continuous first 10s, then 4 inversions every 60s.',
+        notes: 'Speed-enhancing phenidone developer. Best choice when pushing ISO 400 films to 1600 or 3200.'
+      }
+    };
+
+    const FIXERS = {
+      'ilford-rapid-1-4': {
+        name: 'Ilford Rapid Fixer (1+4)',
+        ratioLabel: '1 + 4',
+        concParts: 1,
+        waterParts: 4,
+        timeRange: '03:00–05:00',
+        timerSeconds: 240,
+        capacity: 'Reusable • Up to 24 rolls of 35mm per 1L working solution.'
+      },
+      'kodak-rapid-1-3': {
+        name: 'Kodak Rapid Fixer (1+3)',
+        ratioLabel: '1 + 3',
+        concParts: 1,
+        waterParts: 3,
+        timeRange: '03:00–05:00',
+        timerSeconds: 240,
+        capacity: 'Reusable • Use Part A only (or with Part B hardener) • ~24 rolls/L.'
+      },
+      'adofix-1-4': {
+        name: 'Adox Adofix Plus (1+4)',
+        ratioLabel: '1 + 4',
+        concParts: 1,
+        waterParts: 4,
+        timeRange: '02:00–04:00',
+        timerSeconds: 180,
+        capacity: 'Fast ammonium thiosulfate fixer • ~20 rolls/L working solution.'
+      },
+      'adofix-1-7': {
+        name: 'Adox Adofix Plus (1+7)',
+        ratioLabel: '1 + 7',
+        concParts: 1,
+        waterParts: 7,
+        timeRange: '04:00–06:00',
+        timerSeconds: 300,
+        capacity: 'Economical film dilution • ~15 rolls/L working solution.'
+      },
+      'fomafix-1-5': {
+        name: 'Fomafix Rapid Fixer (1+5)',
+        ratioLabel: '1 + 5',
+        concParts: 1,
+        waterParts: 5,
+        timeRange: '03:00–05:00',
+        timerSeconds: 240,
+        capacity: 'Standard rapid fixer for Fomapan & traditional cubic films • ~17 rolls/L.'
+      },
+      'tf5-1-3': {
+        name: 'Photographer’s Formulary TF-5 (1+3)',
+        ratioLabel: '1 + 3',
+        concParts: 1,
+        waterParts: 3,
+        timeRange: '03:00–04:00',
+        timerSeconds: 210,
+        capacity: 'Neutral pH archival fixer • Shorter wash times required • ~20 rolls/L.'
+      }
+    };
+
+    /**
+     * Films with box ISO, available EIs, recommended developers, and times in seconds at 20°C (68°F).
+     */
+    const FILMS = [
+      {
+        id: 'hp5',
+        brand: 'Ilford',
+        name: 'Ilford HP5 Plus 400',
+        boxIso: 400,
+        isos: [200, 400, 800, 1600, 3200],
+        recommendedDevs: ['id11-1-1', 'd76-1-1', 'hc110-b', 'xtol-1-1', 'microphen-stock'],
+        times: {
+          'd76-stock':      { 200: 360, 400: 450, 800: 630, 1600: 840, 3200: 1200 },
+          'd76-1-1':        { 200: 540, 400: 660, 800: 840, 1600: 1140 },
+          'id11-stock':     { 200: 360, 400: 450, 800: 630, 1600: 840, 3200: 1200 },
+          'id11-1-1':       { 200: 540, 400: 660, 800: 840, 1600: 1140 },
+          'hc110-b':        { 200: 240, 400: 300, 800: 450, 1600: 660, 3200: 960 },
+          'hc110-h':        { 200: 480, 400: 600, 800: 900, 1600: 1320 },
+          'rodinal-1-25':   { 200: 300, 400: 360, 800: 540 },
+          'rodinal-1-50':   { 200: 540, 400: 660, 800: 990 },
+          'ilfosol3-1-9':   { 200: 330, 400: 390, 800: 600 },
+          'ilfosol3-1-14':  { 200: 480, 400: 570, 800: 840 },
+          'xtol-stock':     { 200: 390, 400: 480, 800: 630, 1600: 810, 3200: 1080 },
+          'xtol-1-1':       { 200: 540, 400: 720, 800: 930, 1600: 1200 },
+          'microphen-stock':{ 200: 330, 400: 390, 800: 480, 1600: 660, 3200: 960 }
+        }
+      },
+      {
+        id: 'trix',
+        brand: 'Kodak',
+        name: 'Kodak Tri-X 400',
+        boxIso: 400,
+        isos: [200, 400, 800, 1600, 3200],
+        recommendedDevs: ['d76-1-1', 'hc110-b', 'xtol-1-1', 'rodinal-1-50'],
+        times: {
+          'd76-stock':      { 200: 330, 400: 405, 800: 570, 1600: 750, 3200: 1080 },
+          'd76-1-1':        { 200: 480, 400: 585, 800: 780, 1600: 1020 },
+          'id11-stock':     { 200: 330, 400: 420, 800: 570, 1600: 780 },
+          'id11-1-1':       { 200: 480, 400: 600, 800: 810, 1600: 1050 },
+          'hc110-b':        { 200: 270, 400: 360, 800: 510, 1600: 720, 3200: 1020 },
+          'hc110-h':        { 200: 540, 400: 720, 800: 1020, 1600: 1440 },
+          'rodinal-1-25':   { 200: 360, 400: 420, 800: 630 },
+          'rodinal-1-50':   { 200: 660, 400: 780, 800: 1110 },
+          'ilfosol3-1-9':   { 200: 330, 400: 420, 800: 600 },
+          'ilfosol3-1-14':  { 200: 480, 400: 600, 800: 840 },
+          'xtol-stock':     { 200: 360, 400: 420, 800: 540, 1600: 690, 3200: 930 },
+          'xtol-1-1':       { 200: 480, 400: 555, 800: 720, 1600: 930 },
+          'microphen-stock':{ 200: 330, 400: 420, 800: 540, 1600: 720, 3200: 990 }
+        }
+      },
+      {
+        id: 'fp4',
+        brand: 'Ilford',
+        name: 'Ilford FP4 Plus 125',
+        boxIso: 125,
+        isos: [64, 125, 250, 500],
+        recommendedDevs: ['id11-1-1', 'd76-1-1', 'ilfosol3-1-9', 'rodinal-1-50', 'hc110-b'],
+        times: {
+          'd76-stock':      { 64: 420, 125: 510, 250: 690, 500: 960 },
+          'd76-1-1':        { 64: 540, 125: 660, 250: 900, 500: 1200 },
+          'id11-stock':     { 64: 420, 125: 510, 250: 690, 500: 960 },
+          'id11-1-1':       { 64: 540, 125: 660, 250: 900, 500: 1200 },
+          'hc110-b':        { 64: 420, 125: 540, 250: 720, 500: 990 },
+          'hc110-h':        { 64: 840, 125: 1080, 250: 1440 },
+          'rodinal-1-25':   { 64: 420, 125: 540, 250: 720 },
+          'rodinal-1-50':   { 64: 720, 125: 900, 250: 1200 },
+          'ilfosol3-1-9':   { 64: 210, 125: 255, 250: 360, 500: 540 },
+          'ilfosol3-1-14':  { 64: 330, 125: 420, 250: 570 },
+          'xtol-stock':     { 64: 420, 125: 510, 250: 660, 500: 900 },
+          'xtol-1-1':       { 64: 540, 125: 660, 250: 870 },
+          'microphen-stock':{ 64: 360, 125: 450, 250: 600, 500: 840 }
+        }
+      },
+      {
+        id: 'delta400',
+        brand: 'Ilford',
+        name: 'Ilford Delta 400',
+        boxIso: 400,
+        isos: [200, 400, 800, 1600],
+        recommendedDevs: ['id11-1-1', 'xtol-1-1', 'd76-1-1', 'microphen-stock'],
+        times: {
+          'd76-stock':      { 200: 480, 400: 570, 800: 780, 1600: 1080 },
+          'd76-1-1':        { 200: 690, 400: 840, 800: 1080, 1600: 1440 },
+          'id11-stock':     { 200: 480, 400: 570, 800: 780, 1600: 1080 },
+          'id11-1-1':       { 200: 690, 400: 840, 800: 1080, 1600: 1440 },
+          'hc110-b':        { 200: 360, 400: 450, 800: 630, 1600: 900 },
+          'hc110-h':        { 200: 720, 400: 900, 800: 1260 },
+          'rodinal-1-25':   { 200: 420, 400: 540, 800: 750 },
+          'rodinal-1-50':   { 200: 690, 400: 840, 800: 1140 },
+          'ilfosol3-1-9':   { 200: 420, 400: 510, 800: 720 },
+          'ilfosol3-1-14':  { 200: 600, 400: 750, 800: 1020 },
+          'xtol-stock':     { 200: 450, 400: 540, 800: 720, 1600: 960 },
+          'xtol-1-1':       { 200: 600, 400: 750, 800: 990, 1600: 1290 },
+          'microphen-stock':{ 200: 390, 400: 480, 800: 630, 1600: 840 }
+        }
+      },
+      {
+        id: 'delta100',
+        brand: 'Ilford',
+        name: 'Ilford Delta 100',
+        boxIso: 100,
+        isos: [50, 100, 200, 400],
+        recommendedDevs: ['id11-1-1', 'xtol-1-1', 'ilfosol3-1-9', 'rodinal-1-50'],
+        times: {
+          'd76-stock':      { 50: 450, 100: 540, 200: 720, 400: 990 },
+          'd76-1-1':        { 50: 600, 100: 720, 200: 960, 400: 1260 },
+          'id11-stock':     { 50: 450, 100: 540, 200: 720, 400: 990 },
+          'id11-1-1':       { 50: 600, 100: 720, 200: 960, 400: 1260 },
+          'hc110-b':        { 50: 300, 100: 360, 200: 510, 400: 720 },
+          'hc110-h':        { 50: 600, 100: 720, 200: 1020 },
+          'rodinal-1-25':   { 50: 420, 100: 540, 200: 720 },
+          'rodinal-1-50':   { 50: 690, 100: 840, 200: 1140 },
+          'ilfosol3-1-9':   { 50: 300, 100: 360, 200: 510, 400: 720 },
+          'ilfosol3-1-14':  { 50: 450, 100: 570, 200: 780 },
+          'xtol-stock':     { 50: 420, 100: 510, 200: 690, 400: 930 },
+          'xtol-1-1':       { 50: 540, 100: 660, 200: 870 },
+          'microphen-stock':{ 50: 360, 100: 450, 200: 600, 400: 840 }
+        }
+      },
+      {
+        id: 'tmax400',
+        brand: 'Kodak',
+        name: 'Kodak T-Max 400 (TMY-2)',
+        boxIso: 400,
+        isos: [200, 400, 800, 1600, 3200],
+        recommendedDevs: ['xtol-1-1', 'd76-1-1', 'hc110-b'],
+        times: {
+          'd76-stock':      { 200: 390, 400: 450, 800: 570, 1600: 720, 3200: 960 },
+          'd76-1-1':        { 200: 540, 400: 630, 800: 780, 1600: 990 },
+          'id11-stock':     { 200: 390, 400: 450, 800: 570, 1600: 750 },
+          'id11-1-1':       { 200: 540, 400: 630, 800: 780, 1600: 990 },
+          'hc110-b':        { 200: 300, 400: 360, 800: 450, 1600: 600, 3200: 840 },
+          'hc110-h':        { 200: 600, 400: 720, 800: 900, 1600: 1200 },
+          'rodinal-1-25':   { 200: 330, 400: 420, 800: 570 },
+          'rodinal-1-50':   { 200: 540, 400: 660, 800: 900 },
+          'ilfosol3-1-9':   { 200: 330, 400: 390, 800: 540 },
+          'ilfosol3-1-14':  { 200: 480, 400: 570, 800: 780 },
+          'xtol-stock':     { 200: 360, 400: 420, 800: 510, 1600: 630, 3200: 840 },
+          'xtol-1-1':       { 200: 480, 400: 555, 800: 690, 1600: 870 },
+          'microphen-stock':{ 200: 330, 400: 390, 800: 480, 1600: 630, 3200: 870 }
+        }
+      },
+      {
+        id: 'tmax100',
+        brand: 'Kodak',
+        name: 'Kodak T-Max 100 (TMX)',
+        boxIso: 100,
+        isos: [50, 100, 200, 400],
+        recommendedDevs: ['xtol-1-1', 'd76-1-1', 'hc110-b', 'rodinal-1-50'],
+        times: {
+          'd76-stock':      { 50: 390, 100: 450, 200: 600, 400: 810 },
+          'd76-1-1':        { 50: 540, 100: 630, 200: 810, 400: 1080 },
+          'id11-stock':     { 50: 390, 100: 450, 200: 600, 400: 810 },
+          'id11-1-1':       { 50: 540, 100: 630, 200: 810, 400: 1080 },
+          'hc110-b':        { 50: 330, 100: 390, 200: 510, 400: 690 },
+          'hc110-h':        { 50: 660, 100: 780, 200: 1020 },
+          'rodinal-1-25':   { 50: 360, 100: 450, 200: 600 },
+          'rodinal-1-50':   { 50: 600, 100: 720, 200: 960 },
+          'ilfosol3-1-9':   { 50: 300, 100: 360, 200: 480, 400: 660 },
+          'ilfosol3-1-14':  { 50: 450, 100: 540, 200: 720 },
+          'xtol-stock':     { 50: 360, 100: 420, 200: 540, 400: 720 },
+          'xtol-1-1':       { 50: 480, 100: 555, 200: 720, 400: 960 },
+          'microphen-stock':{ 50: 330, 100: 390, 200: 510, 400: 690 }
+        }
+      },
+      {
+        id: 'acros100',
+        brand: 'Fujifilm',
+        name: 'Fujifilm Neopan Acros 100',
+        boxIso: 100,
+        isos: [100, 200],
+        recommendedDevs: ['d76-1-1', 'xtol-1-1', 'rodinal-1-50', 'hc110-b'],
+        notes: 'Super-fine grain tabular emulsion with virtually zero reciprocity failure up to 120 seconds—ideal for night and long-exposure photography.',
+        times: {
+          'd76-stock':      { 100: 435, 200: 570 },
+          'd76-1-1':        { 100: 630, 200: 810 },
+          'id11-stock':     { 100: 435 },
+          'id11-1-1':       { 100: 630 },
+          'xtol-stock':     { 100: 420, 200: 540 },
+          'xtol-1-1':       { 100: 570 },
+          'rodinal-1-50':   { 100: 810 },
+          'hc110-b':        { 100: 390 },
+          'ilfosol3-1-9':   { 100: 390 }
+        }
+      },
+      {
+        id: 'acros100ii',
+        brand: 'Fujifilm',
+        name: 'Fujifilm Neopan Acros 100 II',
+        boxIso: 100,
+        isos: [100, 200],
+        recommendedDevs: ['d76-1-1', 'xtol-1-1', 'rodinal-1-50', 'hc110-b'],
+        notes: 'Reformulated successor to classic Acros 100: maintains flat reciprocity up to 120s while adding richer highlight contrast and ultra-fine grain.',
+        times: {
+          'd76-stock':      { 100: 450, 200: 585 },
+          'd76-1-1':        { 100: 645 },
+          'xtol-stock':     { 100: 435 },
+          'xtol-1-1':       { 100: 585 },
+          'rodinal-1-50':   { 100: 840 },
+          'hc110-b':        { 100: 405 }
+        }
+      },
+      {
+        id: 'neopan400',
+        brand: 'Fujifilm',
+        name: 'Fujifilm Neopan 400 (Presto)',
+        boxIso: 400,
+        isos: [400, 800, 1600],
+        recommendedDevs: ['xtol-1-1', 'd76-1-1', 'microphen-stock', 'hc110-b'],
+        notes: 'Beloved classic cubic-grain speed film with crisp midtone separation and a responsive, forgiving push curve to EI 800 and 1600.',
+        times: {
+          'd76-stock':      { 400: 450, 800: 630, 1600: 900 },
+          'd76-1-1':        { 400: 660, 800: 930 },
+          'id11-stock':     { 400: 450, 800: 630 },
+          'xtol-stock':     { 400: 450, 800: 585, 1600: 810 },
+          'xtol-1-1':       { 400: 630, 800: 840 },
+          'hc110-b':        { 400: 360, 800: 540 },
+          'microphen-stock':{ 400: 480, 800: 660, 1600: 930 },
+          'rodinal-1-50':   { 400: 660 }
+        }
+      },
+      {
+        id: 'neopan1600',
+        brand: 'Fujifilm',
+        name: 'Fujifilm Neopan 1600 (Super Presto)',
+        boxIso: 1600,
+        isos: [800, 1600, 3200],
+        recommendedDevs: ['xtol-stock', 'microphen-stock', 'd76-stock', 'hc110-b'],
+        notes: 'High-speed photojournalism film with a true native speed around EI 800–1000; metering at EI 800 yields fuller shadow detail while EI 1600 delivers punchy contrast.',
+        times: {
+          'd76-stock':      { 800: 450, 1600: 570, 3200: 810 },
+          'xtol-stock':     { 800: 420, 1600: 540, 3200: 750 },
+          'microphen-stock':{ 800: 450, 1600: 600, 3200: 840 },
+          'hc110-b':        { 800: 330, 1600: 450 }
+        }
+      },
+      {
+        id: 'fomapan400',
+        brand: 'Fomapan & Other',
+        name: 'Fomapan 400 Action',
+        boxIso: 400,
+        isos: [200, 400, 800, 1600],
+        recommendedDevs: ['d76-1-1', 'xtol-stock', 'rodinal-1-50', 'microphen-stock'],
+        times: {
+          'd76-stock':      { 200: 360, 400: 450, 800: 630, 1600: 900 },
+          'd76-1-1':        { 200: 510, 400: 630, 800: 870, 1600: 1200 },
+          'id11-stock':     { 200: 360, 400: 450, 800: 630, 1600: 900 },
+          'id11-1-1':       { 200: 510, 400: 630, 800: 870, 1600: 1200 },
+          'hc110-b':        { 200: 270, 400: 330, 800: 480, 1600: 690 },
+          'hc110-h':        { 200: 540, 400: 660, 800: 960 },
+          'rodinal-1-25':   { 200: 270, 400: 330, 800: 480 },
+          'rodinal-1-50':   { 200: 510, 400: 660, 800: 930 },
+          'ilfosol3-1-9':   { 200: 300, 400: 390, 800: 570 },
+          'ilfosol3-1-14':  { 200: 450, 400: 570, 800: 810 },
+          'xtol-stock':     { 200: 330, 400: 420, 800: 570, 1600: 780 },
+          'xtol-1-1':       { 200: 480, 400: 600, 800: 810 },
+          'microphen-stock':{ 200: 300, 400: 390, 800: 540, 1600: 750 }
+        }
+      },
+      {
+        id: 'fomapan100',
+        brand: 'Fomapan & Other',
+        name: 'Fomapan 100 Classic',
+        boxIso: 100,
+        isos: [50, 100, 200],
+        recommendedDevs: ['rodinal-1-50', 'd76-1-1', 'id11-1-1', 'ilfosol3-1-9'],
+        times: {
+          'd76-stock':      { 50: 330, 100: 420, 200: 570 },
+          'd76-1-1':        { 50: 480, 100: 600, 200: 810 },
+          'id11-stock':     { 50: 330, 100: 420, 200: 570 },
+          'id11-1-1':       { 50: 480, 100: 600, 200: 810 },
+          'hc110-b':        { 50: 240, 100: 300, 200: 420 },
+          'hc110-h':        { 50: 480, 100: 600, 200: 840 },
+          'rodinal-1-25':   { 50: 210, 100: 270, 200: 390 },
+          'rodinal-1-50':   { 50: 420, 100: 540, 200: 750 },
+          'ilfosol3-1-9':   { 50: 240, 100: 300, 200: 420 },
+          'ilfosol3-1-14':  { 50: 360, 100: 450, 200: 630 },
+          'xtol-stock':     { 50: 300, 100: 390, 200: 540 },
+          'xtol-1-1':       { 50: 450, 100: 570, 200: 780 },
+          'microphen-stock':{ 50: 300, 100: 390, 200: 540 }
+        }
+      },
+      {
+        id: 'kentmere400',
+        brand: 'Ilford',
+        name: 'Kentmere Pan 400',
+        boxIso: 400,
+        isos: [200, 400, 800, 1600],
+        recommendedDevs: ['id11-1-1', 'd76-1-1', 'hc110-b', 'xtol-1-1'],
+        times: {
+          'd76-stock':      { 200: 450, 400: 570, 800: 810, 1600: 1080 },
+          'd76-1-1':        { 200: 630, 400: 810, 800: 1080, 1600: 1440 },
+          'id11-stock':     { 200: 450, 400: 570, 800: 810, 1600: 1080 },
+          'id11-1-1':       { 200: 630, 400: 810, 800: 1080, 1600: 1440 },
+          'hc110-b':        { 200: 300, 400: 390, 800: 570, 1600: 810 },
+          'hc110-h':        { 200: 600, 400: 780, 800: 1140 },
+          'rodinal-1-25':   { 200: 330, 400: 420, 800: 600 },
+          'rodinal-1-50':   { 200: 600, 400: 750, 800: 1050 },
+          'ilfosol3-1-9':   { 200: 360, 400: 450, 800: 660 },
+          'ilfosol3-1-14':  { 200: 540, 400: 660, 800: 930 },
+          'xtol-stock':     { 200: 420, 400: 510, 800: 690, 1600: 930 },
+          'xtol-1-1':       { 200: 570, 400: 720, 800: 960, 1600: 1260 },
+          'microphen-stock':{ 200: 360, 400: 450, 800: 600, 1600: 840 }
+        }
+      },
+      {
+        id: 'bwxx',
+        brand: 'Fomapan & Other',
+        name: 'CineStill BwXX (Double-X)',
+        boxIso: 250,
+        isos: [200, 250, 400, 800, 1600],
+        recommendedDevs: ['d76-stock', 'd76-1-1', 'hc110-b', 'xtol-1-1'],
+        times: {
+          'd76-stock':      { 200: 360, 250: 420, 400: 510, 800: 690, 1600: 930 },
+          'd76-1-1':        { 200: 510, 250: 585, 400: 720, 800: 960, 1600: 1260 },
+          'id11-stock':     { 200: 360, 250: 420, 400: 510, 800: 690 },
+          'id11-1-1':       { 200: 510, 250: 585, 400: 720, 800: 960 },
+          'hc110-b':        { 200: 300, 250: 345, 400: 420, 800: 600, 1600: 840 },
+          'hc110-h':        { 200: 600, 250: 690, 400: 840, 800: 1200 },
+          'rodinal-1-25':   { 200: 330, 250: 390, 400: 480, 800: 660 },
+          'rodinal-1-50':   { 200: 600, 250: 690, 400: 840, 800: 1140 },
+          'ilfosol3-1-9':   { 200: 330, 250: 390, 400: 480, 800: 660 },
+          'ilfosol3-1-14':  { 200: 480, 250: 570, 400: 720 },
+          'xtol-stock':     { 200: 360, 250: 405, 400: 480, 800: 630, 1600: 840 },
+          'xtol-1-1':       { 200: 480, 250: 540, 400: 660, 800: 870 },
+          'microphen-stock':{ 200: 330, 250: 390, 400: 480, 800: 630, 1600: 840 }
+        }
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 2. APPLICATION STATE & DOM REFERENCES
+     * =========================================================================
+     */
+    const state = {
+      filmId: 'hp5',
+      iso: 400,
+      devId: 'd76-1-1',
+      fixerId: 'ilford-rapid-1-4',
+      volumeMode: 'total', // 'total' | 'water'
+      volumeMl: 300,
+      safelight: false,
+      audioEnabled: true,
+
+      // Timer State
+      timerPhase: 'dev',   // 'dev' | 'stop' | 'fix' | 'wash'
+      totalSeconds: 660,
+      remainingSeconds: 660,
+      isRunning: false,
+      intervalId: null
+    };
+
+    const el = {
+      safelightBtn: document.getElementById('safelightBtn'),
+      safelightLabel: document.getElementById('safelightLabel'),
+      audioToggleBtn: document.getElementById('audioToggleBtn'),
+      audioOnIcon: document.getElementById('audioOnIcon'),
+      audioOffIcon: document.getElementById('audioOffIcon'),
+      audioLabel: document.getElementById('audioLabel'),
+
+      filmSelect: document.getElementById('filmSelect'),
+      filmNotes: document.getElementById('filmNotes'),
+      isoButtonGroup: document.getElementById('isoButtonGroup'),
+      pushPullBadge: document.getElementById('pushPullBadge'),
+      devSelect: document.getElementById('devSelect'),
+      devRecTag: document.getElementById('devRecTag'),
+      devNotes: document.getElementById('devNotes'),
+      fixerSelect: document.getElementById('fixerSelect'),
+
+      modeTotalBtn: document.getElementById('modeTotalBtn'),
+      modeWaterBtn: document.getElementById('modeWaterBtn'),
+      volumeModeHint: document.getElementById('volumeModeHint'),
+      presetButtons: document.querySelectorAll('.preset-btn'),
+      volumeInputLabel: document.getElementById('volumeInputLabel'),
+      volumeInput: document.getElementById('volumeInput'),
+
+      recipeHeadline: document.getElementById('recipeHeadline'),
+      copyRecipeBtn: document.getElementById('copyRecipeBtn'),
+      copyBtnText: document.getElementById('copyBtnText'),
+
+      devRatioBadge: document.getElementById('devRatioBadge'),
+      devNameDisplay: document.getElementById('devNameDisplay'),
+      devConcAmount: document.getElementById('devConcAmount'),
+      devWaterAmount: document.getElementById('devWaterAmount'),
+      devConcBar: document.getElementById('devConcBar'),
+      devPctLabel: document.getElementById('devPctLabel'),
+      devTotalAmount: document.getElementById('devTotalAmount'),
+      minConcWarning: document.getElementById('minConcWarning'),
+
+      fixRatioBadge: document.getElementById('fixRatioBadge'),
+      fixNameDisplay: document.getElementById('fixNameDisplay'),
+      fixConcAmount: document.getElementById('fixConcAmount'),
+      fixWaterAmount: document.getElementById('fixWaterAmount'),
+      fixConcBar: document.getElementById('fixConcBar'),
+      fixPctLabel: document.getElementById('fixPctLabel'),
+      fixTotalAmount: document.getElementById('fixTotalAmount'),
+      fixCapacityNote: document.getElementById('fixCapacityNote'),
+
+      stopConcAmount: document.getElementById('stopConcAmount'),
+      stopWaterAmount: document.getElementById('stopWaterAmount'),
+
+      specDevTime: document.getElementById('specDevTime'),
+      specFixTime: document.getElementById('specFixTime'),
+      agitationDesc: document.getElementById('agitationDesc'),
+
+      timerContainer: document.getElementById('timerContainer'),
+      timerPhaseBtns: document.querySelectorAll('.timer-phase-btn'),
+      agitationBadge: document.getElementById('agitationBadge'),
+      timerDisplay: document.getElementById('timerDisplay'),
+      elapsedDisplay: document.getElementById('elapsedDisplay'),
+      nextAgitationText: document.getElementById('nextAgitationText'),
+      timerProgressBar: document.getElementById('timerProgressBar'),
+      timerStartPauseBtn: document.getElementById('timerStartPauseBtn'),
+      timerStartPauseLabel: document.getElementById('timerStartPauseLabel'),
+      playIcon: document.getElementById('playIcon'),
+      pauseIcon: document.getElementById('pauseIcon'),
+      timerResetBtn: document.getElementById('timerResetBtn'),
+      sub15Btn: document.getElementById('sub15Btn'),
+      add15Btn: document.getElementById('add15Btn')
+    };
+
+    /**
+     * =========================================================================
+     * 3. WEB AUDIO API DARKROOM BEEP SYNTHESIZER (NO EXTERNAL FILES)
+     * =========================================================================
+     */
+    let audioCtx = null;
+
+    function playTone(freq = 880, duration = 0.14, type = 'sine', delay = 0) {
+      if (!state.audioEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {
+        // Ignore if browser blocks audio before user gesture
+      }
+    }
+
+    function playCue(cueType) {
+      if (cueType === 'agitate-start') {
+        playTone(784, 0.12, 'triangle', 0);
+        playTone(1046.5, 0.18, 'triangle', 0.14);
+      } else if (cueType === 'agitate-end') {
+        playTone(659.25, 0.16, 'sine', 0);
+      } else if (cueType === 'countdown') {
+        playTone(587.33, 0.09, 'sine', 0);
+      } else if (cueType === 'complete') {
+        playTone(880, 0.15, 'triangle', 0);
+        playTone(1108.73, 0.15, 'triangle', 0.18);
+        playTone(1318.51, 0.35, 'triangle', 0.36);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 4. HELPER FUNCTIONS: FORMATTING & DILUTION MATH
+     * =========================================================================
+     */
+    function formatTime(sec) {
+      const s = Math.max(0, Math.round(sec));
+      const mins = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
+    function formatMl(val) {
+      if (val === 0) return '0';
+      if (val < 20) {
+        return Number(val.toFixed(1)).toString();
+      }
+      return Math.round(val).toString();
+    }
+
+    /**
+     * Computes exact concentrate, water, and total volume based on dilution ratio
+     * and whether the user entered Total Working Volume or Water Volume directly.
+     */
+    function calculateMix(concParts, waterParts, inputVol, mode) {
+      const safeVol = Math.max(10, Number(inputVol) || 300);
+
+      // Stock solution (1+0)
+      if (waterParts === 0) {
+        return {
+          conc: safeVol,
+          water: 0,
+          total: safeVol,
+          concPct: 100
+        };
+      }
+
+      const totalParts = concParts + waterParts;
+      let conc = 0;
+      let water = 0;
+      let total = 0;
+
+      if (mode === 'total') {
+        total = safeVol;
+        conc = (safeVol * concParts) / totalParts;
+        water = safeVol - conc;
+      } else {
+        // mode === 'water': user enters exact water amount directly
+        water = safeVol;
+        conc = (safeVol * concParts) / waterParts;
+        total = water + conc;
+      }
+
+      const concPct = Math.min(100, Math.max(2, (conc / total) * 100));
+      return { conc, water, total, concPct };
+    }
+
+    function getCurrentFilm() {
+      return FILMS.find(f => f.id === state.filmId) || FILMS[0];
+    }
+
+    function getCalculatedDevSeconds() {
+      const film = getCurrentFilm();
+      const devTimes = film.times[state.devId];
+      if (devTimes && devTimes[state.iso]) {
+        return devTimes[state.iso];
+      }
+      // Fallback: compute from box speed if an uncommon combo is picked
+      const baseTime = (devTimes && devTimes[film.boxIso]) ? devTimes[film.boxIso] : 540;
+      const stops = Math.log2(state.iso / film.boxIso);
+      const multiplier = Math.pow(1.33, stops);
+      return Math.round((baseTime * multiplier) / 15) * 15;
+    }
+
+    /**
+     * =========================================================================
+     * 5. UI POPULATION & REACTIVE RENDERING
+     * =========================================================================
+     */
+    function populateDropdowns() {
+      // Group films cleanly by manufacturer
+      const brandOrder = ['Ilford', 'Kodak', 'Fujifilm', 'Fomapan & Other'];
+      const groupedFilms = {};
+      brandOrder.forEach(b => { groupedFilms[b] = []; });
+
+      FILMS.forEach(f => {
+        const brandKey = groupedFilms[f.brand] ? f.brand : 'Fomapan & Other';
+        groupedFilms[brandKey].push(
+          `<option value="${f.id}">${f.name} (Box ISO ${f.boxIso})</option>`
+        );
+      });
+
+      el.filmSelect.innerHTML = brandOrder
+        .filter(brand => groupedFilms[brand].length > 0)
+        .map(brand => `<optgroup label="${brand}">${groupedFilms[brand].join('')}</optgroup>`)
+        .join('');
+      el.filmSelect.value = state.filmId;
+
+      // Populate Fixers
+      el.fixerSelect.innerHTML = Object.entries(FIXERS).map(([id, fix]) =>
+        `<option value="${id}">${fix.name}</option>`
+      ).join('');
+      el.fixerSelect.value = state.fixerId;
+
+      updateDeveloperOptions();
+      renderIsoButtons();
+    }
+
+    function updateDeveloperOptions() {
+      const film = getCurrentFilm();
+      const recSet = new Set(film.recommendedDevs);
+
+      // Group recommended developers first, then other supported developers
+      const recOptions = [];
+      const otherOptions = [];
+
+      Object.entries(DEVELOPERS).forEach(([id, dev]) => {
+        const hasDirectTime = Boolean(film.times[id] && film.times[id][state.iso]);
+        const timeStr = hasDirectTime ? ` — ${formatTime(film.times[id][state.iso])}` : '';
+        if (recSet.has(id)) {
+          recOptions.push(`<option value="${id}">★ ${dev.name}${timeStr}</option>`);
+        } else {
+          otherOptions.push(`<option value="${id}">${dev.name}${timeStr}</option>`);
+        }
+      });
+
+      el.devSelect.innerHTML = `
+        <optgroup label="Recommended for ${film.name}">
+          ${recOptions.join('')}
+        </optgroup>
+        <optgroup label="Other Standard Developers">
+          ${otherOptions.join('')}
+        </optgroup>
+      `;
+      el.devSelect.value = state.devId;
+    }
+
+    function renderIsoButtons() {
+      const film = getCurrentFilm();
+      if (!film.isos.includes(state.iso)) {
+        state.iso = film.boxIso;
+      }
+
+      el.isoButtonGroup.innerHTML = film.isos.map(isoVal => {
+        const isActive = isoVal === state.iso;
+        const isBox = isoVal === film.boxIso;
+        return `
+          <button type="button" data-iso="${isoVal}"
+            class="iso-btn pill-btn ${isActive ? 'active' : ''} rounded-xl py-2 px-1 text-center cursor-pointer">
+            <div class="text-xs font-mono font-bold">${isoVal}</div>
+            <div class="text-[10px] opacity-75">${isBox ? 'BOX' : (isoVal > film.boxIso ? '+' + Math.round(Math.log2(isoVal / film.boxIso)) + ' EV' : Math.round(Math.log2(isoVal / film.boxIso)) + ' EV')}</div>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.iso-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.iso = Number(btn.dataset.iso);
+          renderIsoButtons();
+          updateDeveloperOptions();
+          recalculateAll(true);
+        });
+      });
+
+      // Update Push/Pull status badge
+      const stops = Math.round(Math.log2(state.iso / film.boxIso));
+      if (stops === 0) {
+        el.pushPullBadge.textContent = `Box Speed (ISO ${film.boxIso})`;
+      } else if (stops > 0) {
+        el.pushPullBadge.textContent = `Push +${stops} Stop${stops > 1 ? 's' : ''}`;
+      } else {
+        el.pushPullBadge.textContent = `Pull ${stops} Stop${stops < -1 ? 's' : ''}`;
+      }
+    }
+
+    function recalculateAll(resetTimerToRecipe = false) {
+      const film = getCurrentFilm();
+      const dev = DEVELOPERS[state.devId];
+      const fixer = FIXERS[state.fixerId];
+      const devSeconds = getCalculatedDevSeconds();
+
+      // Film-specific darkroom notes (e.g. Fujifilm reciprocity / push notes)
+      if (film.notes) {
+        el.filmNotes.textContent = film.notes;
+        el.filmNotes.classList.remove('hidden');
+      } else {
+        el.filmNotes.textContent = '';
+        el.filmNotes.classList.add('hidden');
+      }
+
+      // Recommended tag visibility
+      const isRec = film.recommendedDevs.includes(state.devId);
+      el.devRecTag.style.opacity = isRec ? '1' : '0.35';
+      el.devRecTag.textContent = isRec ? '★ Recommended Pairing' : 'Compatible Pairing';
+      el.devNotes.textContent = dev.notes;
+
+      // Update Headline
+      el.recipeHeadline.textContent = `${film.name} @ EI ${state.iso} • ${dev.name}`;
+
+      // Calculate Developer Mix
+      const devMix = calculateMix(dev.concParts, dev.waterParts, state.volumeMl, state.volumeMode);
+      el.devRatioBadge.textContent = dev.ratioLabel;
+      el.devNameDisplay.textContent = dev.name;
+      el.devConcAmount.textContent = formatMl(devMix.conc);
+      el.devWaterAmount.textContent = formatMl(devMix.water);
+      el.devTotalAmount.textContent = `${formatMl(devMix.total)} ml`;
+      el.devConcBar.style.width = `${devMix.concPct.toFixed(1)}%`;
+
+      const devPctRound = Math.round((devMix.conc / devMix.total) * 100);
+      el.devPctLabel.textContent = dev.waterParts === 0
+        ? '100% Stock Solution'
+        : `${devPctRound}% Conc / ${100 - devPctRound}% Water`;
+
+      // Minimum concentrate warning (important for Rodinal & HC-110)
+      if (devMix.conc < dev.minConcPerRoll) {
+        el.minConcWarning.classList.remove('hidden');
+        el.minConcWarning.textContent = `⚠ Calculated concentrate (${formatMl(devMix.conc)}ml) is below the ${dev.minConcPerRoll}ml minimum typically needed per roll of film.`;
+      } else {
+        el.minConcWarning.classList.add('hidden');
+      }
+
+      // Calculate Fixer Mix
+      const fixMix = calculateMix(fixer.concParts, fixer.waterParts, state.volumeMl, state.volumeMode);
+      el.fixRatioBadge.textContent = fixer.ratioLabel;
+      el.fixNameDisplay.textContent = fixer.name;
+      el.fixConcAmount.textContent = formatMl(fixMix.conc);
+      el.fixWaterAmount.textContent = formatMl(fixMix.water);
+      el.fixTotalAmount.textContent = `${formatMl(fixMix.total)} ml`;
+      el.fixConcBar.style.width = `${fixMix.concPct.toFixed(1)}%`;
+
+      const fixPctRound = Math.round((fixMix.conc / fixMix.total) * 100);
+      el.fixPctLabel.textContent = `${fixPctRound}% Fixer / ${100 - fixPctRound}% Water`;
+      el.fixCapacityNote.textContent = fixer.capacity;
+
+      // Stop Bath Quick Reference (1+19)
+      const stopMix = calculateMix(1, 19, state.volumeMl, state.volumeMode);
+      el.stopConcAmount.textContent = `${formatMl(stopMix.conc)} ml`;
+      el.stopWaterAmount.textContent = `${formatMl(stopMix.water)} ml`;
+
+      // Process Specs
+      el.specDevTime.textContent = formatTime(devSeconds);
+      el.specFixTime.textContent = fixer.timeRange;
+      el.agitationDesc.textContent = dev.agitation;
+
+      // Sync timer if not actively running and phase is 'dev' or 'fix'
+      if (resetTimerToRecipe && !state.isRunning) {
+        if (state.timerPhase === 'dev') {
+          setTimerDuration(devSeconds);
+        } else if (state.timerPhase === 'fix') {
+          setTimerDuration(fixer.timerSeconds);
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 6. INTERACTIVE DARKROOM TIMER & AGITATION ENGINE
+     * =========================================================================
+     */
+    function setTimerDuration(seconds) {
+      pauseTimer();
+      state.totalSeconds = Math.max(15, seconds);
+      state.remainingSeconds = state.totalSeconds;
+      el.timerContainer.classList.remove('agitating-alert');
+      updateTimerUI();
+    }
+
+    function updateTimerUI() {
+      el.timerDisplay.textContent = formatTime(state.remainingSeconds);
+      const elapsed = state.totalSeconds - state.remainingSeconds;
+      el.elapsedDisplay.textContent = formatTime(elapsed);
+
+      const pct = state.totalSeconds > 0 ? (elapsed / state.totalSeconds) * 100 : 0;
+      el.timerProgressBar.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+
+      // Agitation Logic
+      if (!state.isRunning && elapsed === 0) {
+        el.agitationBadge.textContent = 'READY TO POUR';
+        el.agitationBadge.style.borderColor = 'var(--border-strong)';
+        el.agitationBadge.style.color = 'var(--text-secondary)';
+        el.timerContainer.classList.remove('agitating-alert');
+        el.nextAgitationText.textContent = state.timerPhase === 'dev'
+          ? 'Initial agitation: first 30s'
+          : 'Continuous first 30s';
+        return;
+      }
+
+      if (state.remainingSeconds === 0) {
+        el.agitationBadge.textContent = 'POUR OUT NOW!';
+        el.agitationBadge.style.borderColor = 'var(--accent-secondary)';
+        el.agitationBadge.style.color = 'var(--accent-secondary)';
+        el.timerContainer.classList.add('agitating-alert');
+        el.nextAgitationText.textContent = 'Step complete — drain tank immediately';
+        return;
+      }
+
+      // During active run:
+      // First 30s = continuous agitation; thereafter first 10s of every minute (60..70, 120..130, etc.)
+      const secIntoMinute = elapsed % 60;
+      const isInitialAgitate = elapsed < 30;
+      const isMinuteAgitate = elapsed >= 60 && secIntoMinute < 10;
+
+      if (isInitialAgitate || isMinuteAgitate) {
+        el.agitationBadge.textContent = 'AGITATE NOW';
+        el.agitationBadge.style.borderColor = 'var(--accent-secondary)';
+        el.agitationBadge.style.color = 'var(--accent-secondary)';
+        el.timerContainer.classList.add('agitating-alert');
+        const secsLeftInAgitate = isInitialAgitate ? (30 - elapsed) : (10 - secIntoMinute);
+        el.nextAgitationText.textContent = `Invert gently (${secsLeftInAgitate}s remaining)`;
+      } else {
+        el.agitationBadge.textContent = 'REST / STAND';
+        el.agitationBadge.style.borderColor = 'var(--border-strong)';
+        el.agitationBadge.style.color = 'var(--text-secondary)';
+        el.timerContainer.classList.remove('agitating-alert');
+        const secsUntilNext = 60 - secIntoMinute;
+        el.nextAgitationText.textContent = `Next agitation in ${secsUntilNext}s`;
+      }
+    }
+
+    function startTimer() {
+      if (state.isRunning) return;
+      if (state.remainingSeconds <= 0) {
+        state.remainingSeconds = state.totalSeconds;
+      }
+
+      state.isRunning = true;
+      el.timerStartPauseLabel.textContent = 'Pause';
+      el.playIcon.classList.add('hidden');
+      el.pauseIcon.classList.remove('hidden');
+
+      // Initial cue when starting from 0
+      if (state.remainingSeconds === state.totalSeconds) {
+        playCue('agitate-start');
+      }
+
+      updateTimerUI();
+
+      state.intervalId = setInterval(() => {
+        state.remainingSeconds -= 1;
+        const elapsed = state.totalSeconds - state.remainingSeconds;
+        const secIntoMinute = elapsed % 60;
+
+        // Audio cues for agitation boundaries & countdown
+        if (state.remainingSeconds > 0) {
+          if (elapsed === 30) {
+            playCue('agitate-end');
+          } else if (elapsed >= 60 && secIntoMinute === 0) {
+            playCue('agitate-start');
+          } else if (elapsed >= 60 && secIntoMinute === 10) {
+            playCue('agitate-end');
+          } else if (state.remainingSeconds <= 5) {
+            playCue('countdown');
+          }
+        }
+
+        if (state.remainingSeconds <= 0) {
+          state.remainingSeconds = 0;
+          pauseTimer();
+          playCue('complete');
+        }
+
+        updateTimerUI();
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      state.isRunning = false;
+      if (state.intervalId) {
+        clearInterval(state.intervalId);
+        state.intervalId = null;
+      }
+      el.timerStartPauseLabel.textContent = state.remainingSeconds < state.totalSeconds && state.remainingSeconds > 0
+        ? 'Resume Timer'
+        : 'Start Timer';
+      el.playIcon.classList.remove('hidden');
+      el.pauseIcon.classList.add('hidden');
+    }
+
+    /**
+     * =========================================================================
+     * 7. EVENT LISTENERS & INITIALIZATION
+     * =========================================================================
+     */
+    el.safelightBtn.addEventListener('click', () => {
+      state.safelight = !state.safelight;
+      document.body.classList.toggle('safelight-mode', state.safelight);
+      el.safelightLabel.textContent = state.safelight ? 'Safelight: ON' : 'Safelight Mode';
+    });
+
+    el.audioToggleBtn.addEventListener('click', () => {
+      state.audioEnabled = !state.audioEnabled;
+      el.audioLabel.textContent = state.audioEnabled ? 'Audio On' : 'Muted';
+      el.audioOnIcon.classList.toggle('hidden', !state.audioEnabled);
+      el.audioOffIcon.classList.toggle('hidden', state.audioEnabled);
+      if (state.audioEnabled) playTone(880, 0.08);
+    });
+
+    el.filmSelect.addEventListener('change', (e) => {
+      state.filmId = e.target.value;
+      const film = getCurrentFilm();
+      state.iso = film.boxIso;
+      // Switch to film's primary recommended developer if current isn't recommended
+      if (!film.recommendedDevs.includes(state.devId)) {
+        state.devId = film.recommendedDevs[0];
+      }
+      renderIsoButtons();
+      updateDeveloperOptions();
+      recalculateAll(true);
+    });
+
+    el.devSelect.addEventListener('change', (e) => {
+      state.devId = e.target.value;
+      recalculateAll(true);
+    });
+
+    el.fixerSelect.addEventListener('change', (e) => {
+      state.fixerId = e.target.value;
+      recalculateAll(true);
+    });
+
+    // Volume Mode Toggle (Total Working Volume vs Water Only)
+    el.modeTotalBtn.addEventListener('click', () => {
+      state.volumeMode = 'total';
+      el.modeTotalBtn.classList.add('active');
+      el.modeWaterBtn.classList.remove('active');
+      el.volumeInputLabel.textContent = 'Target Total Solution Volume (ml)';
+      el.volumeModeHint.textContent = 'Calculates exact concentrate + water to reach your total tank volume.';
+      recalculateAll(false);
+    });
+
+    el.modeWaterBtn.addEventListener('click', () => {
+      state.volumeMode = 'water';
+      el.modeWaterBtn.classList.add('active');
+      el.modeTotalBtn.classList.remove('active');
+      el.volumeInputLabel.textContent = 'Base Water Volume (ml)';
+      el.volumeModeHint.textContent = 'Calculates concentrate to add directly into your measured water volume.';
+      recalculateAll(false);
+    });
+
+    // Quick Tank Presets
+    el.presetButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const vol = Number(btn.dataset.vol);
+        state.volumeMl = vol;
+        el.volumeInput.value = vol;
+        el.presetButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        recalculateAll(false);
+      });
+    });
+
+    // Custom Numeric Volume Input
+    el.volumeInput.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      state.volumeMl = val > 0 ? val : 300;
+      el.presetButtons.forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.vol) === state.volumeMl);
+      });
+      recalculateAll(false);
+    });
+
+    // Timer Phase Buttons
+    el.timerPhaseBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.timerPhase = btn.dataset.phase;
+        el.timerPhaseBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        if (state.timerPhase === 'dev') {
+          setTimerDuration(getCalculatedDevSeconds());
+        } else if (state.timerPhase === 'stop') {
+          setTimerDuration(60);
+        } else if (state.timerPhase === 'fix') {
+          setTimerDuration(FIXERS[state.fixerId].timerSeconds);
+        } else if (state.timerPhase === 'wash') {
+          setTimerDuration(600);
+        }
+      });
+    });
+
+    el.timerStartPauseBtn.addEventListener('click', () => {
+      if (state.isRunning) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    });
+
+    el.timerResetBtn.addEventListener('click', () => {
+      setTimerDuration(state.totalSeconds);
+    });
+
+    el.sub15Btn.addEventListener('click', () => {
+      state.remainingSeconds = Math.max(5, state.remainingSeconds - 15);
+      if (!state.isRunning) state.totalSeconds = state.remainingSeconds;
+      updateTimerUI();
+    });
+
+    el.add15Btn.addEventListener('click', () => {
+      state.remainingSeconds += 15;
+      if (!state.isRunning) state.totalSeconds = state.remainingSeconds;
+      updateTimerUI();
+    });
+
+    // Copy Recipe Summary to Clipboard
+    el.copyRecipeBtn.addEventListener('click', () => {
+      const film = getCurrentFilm();
+      const dev = DEVELOPERS[state.devId];
+      const fixer = FIXERS[state.fixerId];
+      const devMix = calculateMix(dev.concParts, dev.waterParts, state.volumeMl, state.volumeMode);
+      const fixMix = calculateMix(fixer.concParts, fixer.waterParts, state.volumeMl, state.volumeMode);
+      const devTime = formatTime(getCalculatedDevSeconds());
+
+      const summary = [
+        `B&W DARKROOM RECIPE (${new Date().toLocaleDateString()})`,
+        `Film: ${film.name} @ EI ${state.iso}`,
+        `Developer: ${dev.name} -> ${formatMl(devMix.conc)}ml conc + ${formatMl(devMix.water)}ml water (${formatMl(devMix.total)}ml total)`,
+        `Time & Temp: ${devTime} @ 20°C (68°F)`,
+        `Agitation: ${dev.agitation}`,
+        `Fixer: ${fixer.name} -> ${formatMl(fixMix.conc)}ml stock + ${formatMl(fixMix.water)}ml water (${fixer.timeRange})`
+      ].join('\n');
+
+      const textarea = document.createElement('textarea');
+      textarea.value = summary;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+
+      el.copyBtnText.textContent = 'Copied!';
+      setTimeout(() => {
+        el.copyBtnText.textContent = 'Copy Recipe';
+      }, 2000);
+    });
+
+    // Boot App
+    populateDropdowns();
+    recalculateAll(true);
+  </script>
+</body>
+</html>
